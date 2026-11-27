@@ -14,5 +14,3 @@ With JDK 21 installed, run `sh check.sh`. It compiles with warnings treated as e
 - [ ] Connect orders to mock payments using an outbox and compensating actions.
 
 See the [inventory design](docs/inventory.md) for concurrency guarantees and interview questions.
-
-Developed with AI assistance as a portfolio exercise.
