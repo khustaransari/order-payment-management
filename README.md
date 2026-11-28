@@ -6,10 +6,21 @@ Two orders arrive for the last unit of a SKU. The first component of this Java b
 
 With JDK 21 installed, run `sh check.sh`. It compiles with warnings treated as errors, exercises invalid quantities and insufficient stock, then runs 100 two-thread races. It requires no external dependencies.
 
+## PostgreSQL integration checks
+
+Point the standard PostgreSQL client environment variables at a fresh, disposable PostgreSQL 16 database. The test suite truncates both inventory tables between tests.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
+python3 tests/test_inventory_postgres.py
+```
+
+`reserve_inventory(reservation_id, sku, quantity)` returns true when stock is reserved and false when stock is insufficient or the SKU is unknown. Retrying the same inputs returns the recorded outcome, including rejections. A new purchase attempt uses a new UUID.
+
 ## Implementation roadmap
 
 - [x] Implement the reservation contract for a shared inventory object.
-- [ ] Persist inventory and reservation IDs in PostgreSQL. Race independent database connections.
+- [x] Persist inventory and reservation IDs in PostgreSQL. Exercise concurrent reservations with independent database connections.
 - [ ] Add a Spring Boot endpoint and replay a reservation after a lost response.
 - [ ] Connect orders to mock payments using an outbox and compensating actions.
 
