@@ -29,13 +29,14 @@ jobs:
       PGUSER: inventory_test
       PGPASSWORD: inventory_test
       PGDATABASE: inventory_test
-      PGPORT: ${{ job.services.postgres.ports[5432] }}
       PGCONNECT_TIMEOUT: 5
     steps:
       - uses: actions/checkout@v4
       - name: Check Java inventory
         run: PATH="$JAVA_HOME_21_X64/bin:$PATH" sh check.sh
       - name: Check PostgreSQL inventory
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: |
           psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
           python3 tests/test_inventory_postgres.py
