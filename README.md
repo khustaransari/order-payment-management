@@ -17,11 +17,13 @@ python3 tests/test_inventory_postgres.py
 
 `reserve_inventory(reservation_id, sku, quantity)` returns true when stock is reserved and false when stock is insufficient or the SKU is unknown. Retrying the same inputs returns the recorded outcome, including rejections. A new purchase attempt uses a new UUID.
 
+See the [reservation API guide](docs/reservation-api.md) for the Spring Boot setup and HTTP contract.
+
 ## Implementation roadmap
 
 - [x] Implement the reservation contract for a shared inventory object.
 - [x] Persist inventory and reservation IDs in PostgreSQL. Exercise concurrent reservations with independent database connections.
-- [ ] Add a Spring Boot endpoint and replay a reservation after a lost response.
+- [x] Add a Spring Boot endpoint and replay a reservation after a lost response.
 - [ ] Connect orders to mock payments using an outbox and compensating actions.
 
 See the [inventory design](docs/inventory.md) for concurrency guarantees and interview questions.
