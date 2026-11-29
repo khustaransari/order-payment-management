@@ -40,3 +40,12 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
           python3 tests/test_inventory_postgres.py
+      - name: Build and test the Spring Boot API
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/inventory_test
+          SPRING_DATASOURCE_USERNAME: inventory_test
+          SPRING_DATASOURCE_PASSWORD: inventory_test
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mvn --batch-mode --no-transfer-progress verify
