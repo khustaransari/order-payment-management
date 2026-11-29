@@ -21,10 +21,14 @@ If both workers check stock before either decrements it, both can see one unit. 
 
 ## What changes with two application pods?
 
-Each pod has its own heap. Each could accept the same last unit. The next milestone moves the decision to a PostgreSQL row keyed by SKU. A conditional update decrements stock only if enough units remain. The affected-row count determines success. The test will race two independent database connections against one unit and verify the committed outcome.
+Each pod has its own heap and can accept what it believes is the last unit. The PostgreSQL implementation makes both pods update the same stock row. Under Read Committed, the second update waits for the first transaction and then checks the stock condition against the committed row. If the first transaction commits, the second finds zero units. If it rolls back, the second can reserve the unit.
+
+The reservation ID is a unique key. A concurrent retry waits for the first transaction to settle. When that transaction commits, the retry reads the saved outcome. If it rolls back, the retry can acquire the key and process the request. The stock change and receipt share one transaction. A committed rejection also remains stable if stock is replenished later.
+
+The Java Spring Boot endpoint can invoke the function via JDBC with bound parameters. A Node.js service could invoke the same function with a parameterized query using its PostgreSQL client. The database enforces the invariant in either deployment. Use Read Committed for this workflow. At higher isolation levels, callers must handle serialization failures by retrying the complete transaction.
 
 ## Interview follow-ups
 
 - **Would a volatile counter be enough?** Visibility alone cannot make the stock check and subsequent decrement one operation.
-- **What if a success response gets lost?** Retrying this version could consume more stock. A durable reservation ID and its outcome must commit with the decrement. A retry with the same ID and payload can then recover the original result.
+- **What if a success response gets lost?** Retry with the same UUID and inputs. The receipt returns the committed outcome without another stock change.
 - **Why lock one SKU at a time?** Independent SKUs can serve concurrent requests. Orders spanning several SKUs need a separate all-or-nothing transaction and consistent lock ordering.
