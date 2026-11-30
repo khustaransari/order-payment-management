@@ -39,6 +39,7 @@ jobs:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: |
           psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
+          psql -X -v ON_ERROR_STOP=1 -f db/002_orders.sql
           python3 tests/test_inventory_postgres.py
       - name: Build and test the Spring Boot API
         env:
