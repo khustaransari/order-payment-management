@@ -40,6 +40,7 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
           psql -X -v ON_ERROR_STOP=1 -f db/002_orders.sql
+          psql -X -v ON_ERROR_STOP=1 -f db/003_payment_outbox.sql
           python3 tests/test_inventory_postgres.py
       - name: Build and test the Spring Boot API
         env:

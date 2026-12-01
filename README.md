@@ -8,11 +8,12 @@ With JDK 21 installed, run `sh check.sh`. It compiles with warnings treated as e
 
 ## PostgreSQL integration checks
 
-Point the standard PostgreSQL client environment variables at a fresh, disposable PostgreSQL 16 database. The test suites truncate the inventory, reservation, and order tables in the disposable database.
+Point the standard PostgreSQL client environment variables at a fresh, disposable PostgreSQL 16 database. The test suites truncate the inventory, reservation, order, and outbox tables in the disposable database.
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
 psql -X -v ON_ERROR_STOP=1 -f db/002_orders.sql
+psql -X -v ON_ERROR_STOP=1 -f db/003_payment_outbox.sql
 python3 tests/test_inventory_postgres.py
 ```
 
@@ -26,6 +27,7 @@ See the [reservation API guide](docs/reservation-api.md) for the Spring Boot set
 - [x] Persist inventory and reservation IDs in PostgreSQL. Exercise concurrent reservations with independent database connections.
 - [x] Add a Spring Boot endpoint and replay a reservation after a lost response.
 - [x] Place an order and release stock after a mock payment decline. See the [order API and design](docs/order-api.md).
-- [ ] Add an outbox and asynchronous payment compensation.
+- [x] Queue payment work with a [transactional outbox](docs/payment-outbox.md) and restore stock after a deferred mock decline.
+- [ ] Relay payment commands to Kafka and reconcile external payment outcomes.
 
 See the [inventory design](docs/inventory.md) for concurrency guarantees and interview questions.
