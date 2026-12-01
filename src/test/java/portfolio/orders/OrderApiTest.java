@@ -25,9 +25,12 @@ class OrderApiTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private MockPaymentWorker worker;
+
     @BeforeEach
     void reset() {
-        jdbc.execute("TRUNCATE orders, inventory");
+        jdbc.execute("TRUNCATE payment_outbox, orders, inventory");
         jdbc.update("INSERT INTO inventory VALUES ('demo-sku', 1)");
     }
 
@@ -60,8 +63,40 @@ class OrderApiTest {
         assertStock(1);
     }
 
+    @Test
+    void deferredDeclineRestoresStockAndProcessesOutboxOnce() throws Exception {
+        UUID key = UUID.randomUUID();
+        order("/orders/async", key, false).andExpect(jsonPath("$.status").value("PENDING"));
+        order("/orders/async", key, false).andExpect(jsonPath("$.status").value("PENDING"));
+        order(key, false).andExpect(status().isConflict());
+        assertStock(0);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM payment_outbox", Integer.class))
+                .isEqualTo(1);
+        assertThat(worker.processNext()).isEqualTo(key);
+        assertThat(worker.processNext()).isNull();
+        order("/orders/async", key, false)
+                .andExpect(jsonPath("$.status").value("PAYMENT_DECLINED"));
+        assertStock(1);
+    }
+
+    @Test
+    void deferredApprovalConsumesReservedStock() throws Exception {
+        UUID key = UUID.randomUUID();
+        order("/orders/async", key, true).andExpect(jsonPath("$.status").value("PENDING"));
+        order("/orders/async", UUID.randomUUID(), true)
+                .andExpect(jsonPath("$.status").value("OUT_OF_STOCK"));
+        assertThat(worker.processNext()).isEqualTo(key);
+        assertThat(worker.processNext()).isNull();
+        order("/orders/async", key, true).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertStock(0);
+    }
+
     private ResultActions order(UUID key, boolean approve) throws Exception {
-        return mvc.perform(post("/orders")
+        return order("/orders", key, approve);
+    }
+
+    private ResultActions order(String path, UUID key, boolean approve) throws Exception {
+        return mvc.perform(post(path)
                 .header("Idempotency-Key", key)
                 .contentType("application/json")
                 .content("""

@@ -32,10 +32,23 @@ public class OrderController {
     public OrderResult place(
             @RequestHeader("Idempotency-Key") UUID orderId,
             @Valid @RequestBody OrderRequest request) {
+        return place(orderId, request, false);
+    }
+
+    @PostMapping("/orders/async")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderResult queue(
+            @RequestHeader("Idempotency-Key") UUID orderId,
+            @Valid @RequestBody OrderRequest request) {
+        return place(orderId, request, true);
+    }
+
+    private OrderResult place(UUID orderId, OrderRequest request, boolean deferPayment) {
         try {
             String status = jdbc.queryForObject(
-                    "SELECT place_order(?, ?, ?, ?)", String.class,
-                    orderId, request.sku(), request.quantity(), request.mockPaymentApproved());
+                    "SELECT place_order(?, ?, ?, ?, ?)", String.class,
+                    orderId, request.sku(), request.quantity(), request.mockPaymentApproved(),
+                    deferPayment);
             return new OrderResult(orderId, status);
         } catch (DataAccessException failure) {
             if (failure.getMostSpecificCause() instanceof SQLException sqlFailure
