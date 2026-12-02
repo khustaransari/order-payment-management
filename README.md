@@ -14,6 +14,7 @@ Point the standard PostgreSQL client environment variables at a fresh, disposabl
 psql -X -v ON_ERROR_STOP=1 -f db/001_inventory.sql
 psql -X -v ON_ERROR_STOP=1 -f db/002_orders.sql
 psql -X -v ON_ERROR_STOP=1 -f db/003_payment_outbox.sql
+psql -X -v ON_ERROR_STOP=1 -f db/004_kafka_payment_relay.sql
 python3 tests/test_inventory_postgres.py
 ```
 
@@ -28,6 +29,7 @@ See the [reservation API guide](docs/reservation-api.md) for the Spring Boot set
 - [x] Add a Spring Boot endpoint and replay a reservation after a lost response.
 - [x] Place an order and release stock after a mock payment decline. See the [order API and design](docs/order-api.md).
 - [x] Queue payment work with a [transactional outbox](docs/payment-outbox.md) and restore stock after a deferred mock decline.
-- [ ] Relay payment commands to Kafka and reconcile external payment outcomes.
+- [x] Relay payment commands to Kafka and handle duplicates. See the [Kafka payment guide](docs/kafka-payments.md).
+- [ ] Add bounded retries, dead-letter handling and external payment reconciliation.
 
 See the [inventory design](docs/inventory.md) for concurrency guarantees and interview questions.

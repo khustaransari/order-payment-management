@@ -1,6 +1,6 @@
 # Deferred payment with a transactional outbox
 
-Apply all three migrations using the [database setup](../README.md#postgresql-integration-checks) and configure the [Spring Boot datasource](reservation-api.md). Insert one available unit for `async-demo` in the disposable database.
+Apply all migrations using the [database setup](../README.md#postgresql-integration-checks) and configure the [Spring Boot datasource](reservation-api.md). Insert one available unit for `async-demo` in the disposable database.
 
 ```sh
 mvn spring-boot:run -Dspring-boot.run.arguments=--orders.mock-payment-worker.enabled=true
@@ -29,4 +29,4 @@ sequenceDiagram
 
 Order creation commits the stock deduction and payment command together. A worker uses a row lock with `SKIP LOCKED`, so another worker can process a different row. The mock payment is deterministic and has no external side effect. Processing, stock restoration on decline, and marking the row processed share one database transaction. A worker crash before commit rolls back all three and releases the lock.
 
-**Interview follow-up.** Why is the same lock insufficient for a real provider call? A provider may accept the charge even if the database transaction rolls back. A later attempt must reuse the provider's idempotency key, and an ambiguous response needs reconciliation. A Spring Boot or Node.js relay can publish an order-keyed Kafka command after the order commits. Mark delivery only after acknowledgment, and design the consumer to accept duplicate delivery. This increment uses local polling and a mock decision.
+**Interview follow-up.** Why is the same lock insufficient for a real provider call? A provider may accept the charge even if the database transaction rolls back. A later attempt must reuse the provider's idempotency key, and an ambiguous response needs reconciliation. A Spring Boot or Node.js relay can publish an order-keyed Kafka command after the order commits. Mark delivery only after acknowledgment, and design the consumer to accept duplicate delivery. The [Kafka relay](kafka-payments.md) runs the same mock decision through a broker.
