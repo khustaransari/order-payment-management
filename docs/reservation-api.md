@@ -1,6 +1,6 @@
 # Inventory reservation API
 
-Run this local demo with JDK 21, Maven, and a disposable PostgreSQL 16 database initialized with `db/001_inventory.sql` followed by `db/002_orders.sql` and `db/003_payment_outbox.sql`. Set `SPRING_DATASOURCE_URL` to the JDBC URL for that database and supply `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` through the environment. Integration tests replace the contents of the inventory, order, and outbox tables.
+Run this local demo with JDK 21, Maven, and a disposable PostgreSQL 16 database initialized with `db/001_inventory.sql` followed by `db/002_orders.sql`, `db/003_payment_outbox.sql`, and `db/004_kafka_payment_relay.sql`. Set `SPRING_DATASOURCE_URL` to the JDBC URL for that database and supply `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` through the environment. Integration tests replace the contents of the inventory, order, and outbox tables.
 
 ```sh
 mvn verify
