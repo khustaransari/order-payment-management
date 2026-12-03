@@ -31,4 +31,14 @@ Spring Boot uses a record listener and commits the offset after the database cal
 
 **Interview follow-up.** Would Kafka producer idempotence eliminate the duplicate between the broker acknowledgment and the PostgreSQL commit? It can deduplicate Kafka producer retries within a producer session. A replacement relay can still publish a second command after a database rollback.
 
-The example runs with a deterministic mock payment. Consumer failures are retried and can block a partition. Bounded backoff, dead-letter handling, monitoring, and external-provider reconciliation are follow-up work. For a single service with one background job, direct PostgreSQL polling remains the simpler deployment.
+## Retries and dead-letter recovery
+
+The consumer retries processing failures twice with a one-second delay after the first attempt. Invalid UUID commands go directly to `portfolio.mock-payment-requested.v1-dlt`. The dead-letter record retains the original partition, key and value. Normal processing on that partition can resume after the broker acknowledges the dead-letter write.
+
+If dead-letter publication fails, the recoverer throws and the source offset remains eligible for retry. If the broker accepts the dead-letter write and the consumer crashes before advancing the source offset, a repeated dead-letter record is possible. Use the original topic, partition and offset to correlate those records.
+
+Dead-lettering does not decide whether payment succeeded or release the hold. Inspect the order and logs, repair the underlying fault, and replay the original order UUID through the payment topic using that UUID as the key. The same database guard prevents double processing. A Node.js consumer can follow the same sequence by awaiting the dead-letter send before committing the source offset. For this demo, replay is manual. External-provider reconciliation, alerts on dead-letter volume and oldest pending order age, and automatic retention are separate work.
+
+**Interview follow-up.** Can the consumer commit the source offset as soon as it attempts to send to the dead-letter topic? It must first establish that Kafka accepted the dead-letter record. Otherwise a broker error could lose the only queued copy of a pending command.
+
+Direct PostgreSQL polling remains an option for the mock workload when there is only one service and no need for Kafka consumers.
