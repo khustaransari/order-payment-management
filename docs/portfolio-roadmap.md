@@ -2,7 +2,7 @@
 
 | Workstream | Current milestone | Next milestones |
 | --- | --- | --- |
-| Orders and payments | Inventory concurrency, PostgreSQL receipts, Spring Boot APIs, mock payment with stock release, transactional payment outbox, Kafka delivery | External payment saga and compensation, Redis concurrency where warranted, retries and DLQ, telemetry, Docker |
+| Orders and payments | Inventory concurrency, PostgreSQL receipts, Spring Boot APIs, mock payment with stock release, transactional payment outbox, Kafka delivery, bounded retries and dead-letter topic | External payment saga and compensation, Redis concurrency where warranted, telemetry, Docker |
 | Collaborative whiteboard | Planned | React/TypeScript canvas, Node/WebSocket rooms, cursor and drag updates, reconnect, conflict resolution, PostgreSQL history, Redis fan-out, auth |
 | Distributed job scheduler | Planned | PostgreSQL job leases, Node workers, backoff, failure recovery and DLQ, Redis where justified, React dashboard, Docker |
 | Design collection | Inventory concurrency notes | Implement and test the remaining LLDs and publish the HLD case studies with explicit assumptions |

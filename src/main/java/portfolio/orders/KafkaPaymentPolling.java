@@ -1,14 +1,17 @@
 package portfolio.orders;
 
+import java.time.Duration;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.util.backoff.FixedBackOff;
-import org.apache.kafka.clients.admin.NewTopic;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
@@ -33,7 +36,17 @@ class KafkaPaymentPolling {
     }
 
     @Bean
-    DefaultErrorHandler paymentErrorHandler() {
-        return new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS));
+    NewTopic mockPaymentDeadLetterTopic() {
+        return TopicBuilder.name(KafkaPaymentRelay.TOPIC + "-dlt").partitions(3).build();
+    }
+
+    @Bean
+    DefaultErrorHandler paymentErrorHandler(KafkaTemplate<String, String> kafka) {
+        var recoverer = new DeadLetterPublishingRecoverer(kafka);
+        recoverer.setFailIfSendResultIsError(true);
+        recoverer.setWaitForSendResultTimeout(Duration.ofSeconds(10));
+        var handler = new DefaultErrorHandler(recoverer, new FixedBackOff(1_000L, 2L));
+        handler.addNotRetryableExceptions(IllegalArgumentException.class);
+        return handler;
     }
 }

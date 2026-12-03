@@ -5,17 +5,24 @@ import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
 
 @SpringBootTest(properties = {
         "orders.kafka-payment.enabled=true",
         "orders.kafka-payment.delay-ms=600000"
 })
-@EmbeddedKafka(kraft = true, partitions = 3, topics = KafkaPaymentRelay.TOPIC,
+@EmbeddedKafka(kraft = true, partitions = 3, topics = {KafkaPaymentRelay.TOPIC, KafkaPaymentRelay.TOPIC + "-dlt"},
         bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class KafkaPaymentTest {
 
@@ -27,6 +34,17 @@ class KafkaPaymentTest {
 
     @Autowired
     private KafkaPaymentConsumer consumer;
+
+    @Autowired
+    private KafkaTemplate<String, String> kafka;
+
+    @Autowired
+    private EmbeddedKafkaBroker broker;
+
+    @BeforeEach
+    void resetOrders() {
+        jdbc.execute("TRUNCATE payment_outbox, orders, inventory");
+    }
 
     @Test
     void sendsPendingCommandAndRepeatedDeliveryDoesNotRestoreStockTwice() {
@@ -49,5 +67,42 @@ class KafkaPaymentTest {
                 FROM payment_outbox WHERE order_id = ?
                 """, Boolean.class, orderId)).isTrue();
         assertThat(relay.publishNext()).isFalse();
+    }
+    @Test
+    void isolatesFailedCommandAndProcessesNextRecordOnSamePartition() throws Exception {
+        UUID failedOrder = UUID.randomUUID();
+        UUID goodOrder = UUID.randomUUID();
+        String failedSku = failedOrder.toString();
+        String goodSku = goodOrder.toString();
+        jdbc.update("INSERT INTO inventory VALUES (?, 1), (?, 1)", failedSku, goodSku);
+        assertThat(jdbc.queryForObject("SELECT place_order(?, ?, 1, false, true)",
+                String.class, failedOrder, failedSku)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT place_order(?, ?, 1, true, true)",
+                String.class, goodOrder, goodSku)).isEqualTo("PENDING");
+
+        // Remove the row needed for compensation to force a repeatable processing failure.
+        jdbc.update("DELETE FROM inventory WHERE sku = ?", failedSku);
+        String deadLetterTopic = KafkaPaymentRelay.TOPIC + "-dlt";
+        var config = KafkaTestUtils.consumerProps("dead-letter-test", "false", broker);
+        try (var deadLetters = new KafkaConsumer<>(config,
+                new StringDeserializer(), new StringDeserializer())) {
+            broker.consumeFromAnEmbeddedTopic(deadLetters, deadLetterTopic);
+            kafka.send(KafkaPaymentRelay.TOPIC, 0, failedOrder.toString(), failedOrder.toString())
+                    .get(10, TimeUnit.SECONDS);
+            kafka.send(KafkaPaymentRelay.TOPIC, 0, goodOrder.toString(), goodOrder.toString())
+                    .get(10, TimeUnit.SECONDS);
+
+            var record = KafkaTestUtils.getSingleRecord(deadLetters, deadLetterTopic,
+                    Duration.ofSeconds(30));
+            assertThat(record.key()).isEqualTo(failedOrder.toString());
+            assertThat(record.value()).isEqualTo(failedOrder.toString());
+            assertThat(record.partition()).isZero();
+        }
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE order_id = ?",
+                        String.class, goodOrder)).isEqualTo("CONFIRMED"));
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE order_id = ?",
+                String.class, failedOrder)).isEqualTo("PENDING");
     }
 }
