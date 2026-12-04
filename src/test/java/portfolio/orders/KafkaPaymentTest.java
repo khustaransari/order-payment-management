@@ -3,6 +3,7 @@ package portfolio.orders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +42,9 @@ class KafkaPaymentTest {
     @Autowired
     private EmbeddedKafkaBroker broker;
 
+    @Autowired
+    private MeterRegistry metrics;
+
     @BeforeEach
     void resetOrders() {
         jdbc.execute("TRUNCATE payment_outbox, orders, inventory");
@@ -70,6 +74,8 @@ class KafkaPaymentTest {
     }
     @Test
     void isolatesFailedCommandAndProcessesNextRecordOnSamePartition() throws Exception {
+        var deadLetterCounter = metrics.counter("orders.payment.deadletter.published");
+        double before = deadLetterCounter.count();
         UUID failedOrder = UUID.randomUUID();
         UUID goodOrder = UUID.randomUUID();
         String failedSku = failedOrder.toString();
@@ -102,6 +108,7 @@ class KafkaPaymentTest {
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                 assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE order_id = ?",
                         String.class, goodOrder)).isEqualTo("CONFIRMED"));
+        assertThat(deadLetterCounter.count()).isEqualTo(before + 1);
         assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE order_id = ?",
                 String.class, failedOrder)).isEqualTo("PENDING");
     }
