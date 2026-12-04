@@ -31,6 +31,7 @@ See the [reservation API guide](docs/reservation-api.md) for the Spring Boot set
 - [x] Queue payment work with a [transactional outbox](docs/payment-outbox.md) and restore stock after a deferred mock decline.
 - [x] Relay payment commands to Kafka and handle duplicates. See the [Kafka payment guide](docs/kafka-payments.md).
 - [x] Bound Kafka retries and route exhausted commands to a dead-letter topic.
-- [ ] Reconcile external payment outcomes and expose queue metrics.
+- [x] Expose [payment queue and dead-letter metrics](docs/payment-monitoring.md).
+- [ ] Reconcile external payment outcomes.
 
 See the [inventory design](docs/inventory.md) for concurrency guarantees and interview questions.
