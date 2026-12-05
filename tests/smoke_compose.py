@@ -26,7 +26,7 @@ def wait_until(check, description):
         try:
             if check():
                 return
-        except (URLError, TimeoutError) as error:
+        except (URLError, TimeoutError, ConnectionError) as error:
             last_error = error
         time.sleep(1)
     raise AssertionError(f"Timed out waiting for {description}") from last_error
