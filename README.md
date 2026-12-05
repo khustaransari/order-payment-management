@@ -2,6 +2,12 @@
 
 Two orders arrive for the last unit of a SKU. The first component of this Java backend project defines when a reservation succeeds and tests that exactly one order gets the unit.
 
+## Run the full stack locally
+
+With Docker and Compose installed, run `docker compose up --build --wait`, then run `python3 tests/smoke_compose.py` from the repository root. The smoke test submits a declined payment, verifies the restored unit can be sold, then checks that the next order is out of stock.
+
+See the [Compose guide](docs/compose-demo.md) for ports, initialization, and shutdown.
+
 ## Run the checks
 
 With JDK 21 installed, run `sh check.sh`. It compiles with warnings treated as errors, exercises invalid quantities and insufficient stock, then runs 100 two-thread races. It requires no external dependencies.
